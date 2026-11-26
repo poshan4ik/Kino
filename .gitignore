@@ -46,3 +46,5 @@ dist/
 *.bak
 *.backup
 .venv/
+.vercel/
+.dependencies/

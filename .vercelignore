@@ -1,0 +1,11 @@
+.git
+.venv
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.log
+.coverage*
+htmlcov
+.dependencies
+__pycache__

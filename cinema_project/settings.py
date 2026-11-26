@@ -26,7 +26,8 @@ def env_int(name, default):
         return int(default)
 
 
-DEBUG = env_bool('DEBUG', 'True')
+ON_VERCEL = env_bool('VERCEL')
+DEBUG = env_bool('DEBUG', 'False' if ON_VERCEL else 'True')
 
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
@@ -42,7 +43,11 @@ if not SECRET_KEY:
 
 # This repository is an educational cinema demo. Set False for a real cinema.
 DEMO_MODE = env_bool('DEMO_MODE', 'True')
-SITE_URL = os.getenv('SITE_URL', os.getenv('RENDER_EXTERNAL_URL', '')).strip().rstrip('/')
+_production_host = os.getenv('VERCEL_PROJECT_PRODUCTION_URL', '').strip()
+SITE_URL = os.getenv(
+    'SITE_URL',
+    f'https://{_production_host}' if _production_host else os.getenv('RENDER_EXTERNAL_URL', ''),
+).strip().rstrip('/')
 if SITE_URL:
     parsed_site_url = urlsplit(SITE_URL)
     if (parsed_site_url.scheme not in ('http', 'https') or not parsed_site_url.netloc
@@ -57,6 +62,13 @@ YANDEX_VERIFICATION = os.getenv('YANDEX_VERIFICATION', '2cdfa14cb93ee83b').strip
 
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver')
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
+if ON_VERCEL:
+    # Trust this project's exact hostnames; never allow every *.vercel.app site.
+    for host in (os.getenv('VERCEL_URL', ''), _production_host, urlsplit(SITE_URL).hostname):
+        if host and host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(host)
+        if host and f'https://{host}' not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(f'https://{host}')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -124,6 +136,12 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+if ON_VERCEL:
+    if DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+        raise ImproperlyConfigured('Vercel requires a persistent PostgreSQL DATABASE_URL; SQLite is not supported.')
+    # A pooled database URL handles pooling across serverless instances.
+    DATABASES['default']['CONN_MAX_AGE'] = 0
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

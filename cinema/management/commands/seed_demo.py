@@ -122,11 +122,18 @@ def make_poster(path: Path, title: str, color):
 class Command(BaseCommand):
     help = 'Идемпотентное создание демо-данных (роли, жанры, фильмы, залы, сеансы, брони)'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--public', action='store_true',
+            help='Создать только афишу, залы и тарифы, без демо-аккаунтов и покупок.',
+        )
+
     def handle(self, *args, **options):
         self.stdout.write('Создание демо-данных…')
+        public = options.get('public', False)
 
         # ── Пользователи ──────────────────────────────
-        for username, password, role, first, last in DEMO_USERS:
+        for username, password, role, first, last in ([] if public else DEMO_USERS):
             user, created = User.objects.get_or_create(
                 username=username,
                 defaults={
@@ -145,9 +152,10 @@ class Command(BaseCommand):
                 user.save()
             self.stdout.write(f'  {'+' if created else '='} {username} ({role})')
 
-        self.stdout.write(self.style.SUCCESS('Демо-аккаунты:'))
-        for username, password, role, *_ in DEMO_USERS:
-            self.stdout.write(f'    {username} / {password}  — {role}')
+        if not public:
+            self.stdout.write(self.style.SUCCESS('Демо-аккаунты:'))
+            for username, password, role, *_ in DEMO_USERS:
+                self.stdout.write(f'    {username} / {password}  — {role}')
 
         # ── Жанры ─────────────────────────────────────
         for name in DEMO_GENRES:
@@ -207,6 +215,10 @@ class Command(BaseCommand):
         # ── Сеансы на 7 дней с разными ценами ─────────
         self.seed_sessions()
         self.stdout.write(f'  сеансов: {Session.objects.count()}')
+
+        if public:
+            self.stdout.write(self.style.SUCCESS('Публичная демо-афиша готова, демо-аккаунты не создавались.'))
+            return
 
         # ── Отзывы от demo-клиентов ────────────────────
         demo_client = User.objects.filter(role='client').first()
