@@ -1,5 +1,0 @@
-[tool.vercel]
-entrypoint = "cinema_project.wsgi:application"
-
-[tool.vercel.scripts]
-build = "python scripts/vercel_build.py"
